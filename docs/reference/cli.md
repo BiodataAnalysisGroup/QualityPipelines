@@ -17,7 +17,7 @@ resqui indicators
 | `-o` | `<output_file>` | `resqui_summary.json` | Path for the JSON-LD output report. |
 | `--md` | `<markdown_report>` | — | Path for a Markdown report, generated from the JSON output after the assessment completes. |
 | `-t` | `<github_token>` | — | GitHub personal access token. Required by `HowFairIs` and `OpenSSFScorecard`. |
-| `-d` | `<dashverse_token>` | — | DashVerse API token. When provided, the summary is uploaded after assessment. |
+| `-d` | `<dashverse_token>` | `$DASHVERSE_TOKEN` | DashVerse API token. When provided, the summary is uploaded after assessment; without a token the upload is skipped. |
 | `-b` | `<branch>` | HEAD commit | Git branch, tag, or commit hash to assess. |
 | `--fail-on` | `<outcomes>` | — | Comma-separated check outcomes (`fail`, `not_run`) that make resqui exit with code `2`, e.g. `--fail-on fail,not_run`. Use this to fail a CI job. Reports are still written and uploaded first. |
 | `-v` | — | off | Verbose output: prints full evidence text for each indicator. |
