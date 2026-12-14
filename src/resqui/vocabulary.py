@@ -6,6 +6,9 @@ VOCABULARY_URL = "https://everse.software/indicators/api/indicators.json"
 MISSING_ID = "missing"
 
 _vocabulary_cache = None
+# Set once the vocabulary couldn't be fetched, so each indicator doesn't retry
+# (and wait for the timeout) again.
+_vocabulary_unavailable = False
 
 
 def _fetch_vocabulary():
@@ -48,10 +51,17 @@ def is_known_indicator_id(indicator_id):
     fetched (e.g. no network access), validation is skipped and the id is
     treated as known so resqui remains usable offline.
     """
-    if indicator_id == MISSING_ID:
+    global _vocabulary_cache, _vocabulary_unavailable
+    if indicator_id == MISSING_ID or _vocabulary_unavailable:
         return True
     try:
         known_ids = fetch_known_indicator_ids()
-    except requests.RequestException:
+    except (requests.RequestException, KeyError, TypeError, ValueError) as e:
+        _vocabulary_cache = None
+        _vocabulary_unavailable = True
+        print(
+            "Warning: could not load the EVERSE indicator vocabulary "
+            f"({type(e).__name__}); skipping the @id checks."
+        )
         return True
     return indicator_id in known_ids
