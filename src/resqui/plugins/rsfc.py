@@ -21,7 +21,7 @@ class RSFC(IndicatorPlugin):
     id = "https://w3id.org/everse/tools/rsfc"
     # Worker mode relies on this image's entrypoint (`poetry run rsfc`, project in
     # /rsfc, Poetry >= 2 for `-P`); check it when changing the version.
-    version = "0.2.0"
+    version = "0.2.3"
     image_url = f"docker.io/amonterodx/rsfc:{version}"
     indicators = [
         "persistent_and_unique_identifier",
