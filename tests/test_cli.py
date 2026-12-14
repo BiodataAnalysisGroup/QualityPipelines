@@ -351,6 +351,14 @@ class TestResquiMainPath(unittest.TestCase):
             resqui()  # must not raise
         self.summary.upload.assert_called_once()
 
+    def test_unreachable_dashverse_still_applies_fail_on(self):
+        self.summary.upload.side_effect = ConnectionRefusedError(111, "Connection refused")
+        self.summary.outcome_counts.return_value = {"pass": 0, "fail": 1, "not_run": 0}
+        with self._patches(argv=["resqui", "-d", "tok", "--fail-on", "fail"]):
+            with self.assertRaises(SystemExit) as cm:
+                resqui()
+        self.assertEqual(cm.exception.code, 2)
+
     def test_upload_value_error_is_handled(self):
         self.summary.upload.side_effect = ValueError("bad token")
         with self._patches(argv=["resqui", "-d", "tok"]):

@@ -23,6 +23,7 @@ Options:
     --help                Show this help message.
 """
 
+import http.client
 import importlib
 import itertools
 import os
@@ -395,7 +396,9 @@ def resqui():
             sys.stdout.flush()
             try:
                 summary.upload(context.dashverse_token, configuration.dashverse_url)
-            except (RuntimeError, ValueError) as e:
+            except (RuntimeError, ValueError, OSError, http.client.HTTPException) as e:
+                # OSError/HTTPException: e.g. an unreachable DashVERSE; the run still
+                # has to report its outcomes and apply --fail-on.
                 print(f"\033[91m✖\033[0m {e}")
             else:
                 print("\033[92m✔\033[0m")
