@@ -16,6 +16,8 @@ Options:
     -t <github_token>     GitHub API token.
     -d <dashverse_token>  DashVerse API token.
     -b <branch>           The Git branch to be checked.
+    --fail-on <outcomes>  Exit with code 2 if any check has one of these comma-separated
+                          outcomes: fail, not_run (e.g. --fail-on fail,not_run).
     -v                    Verbose output.
     --version             Show the version of the script.
     --help                Show this help message.
@@ -31,7 +33,7 @@ import tempfile
 import threading
 import time
 
-from resqui.core import Context, Summary
+from resqui.core import OUTCOMES, Context, Summary
 from resqui.docopt import docopt
 from resqui.executors import ExecutorInitError
 from resqui.markdown_report import convert as json_to_markdown
@@ -192,6 +194,8 @@ def resqui():
 
         exit(0)
 
+    fail_on = parse_fail_on(args["--fail-on"])
+
     try:
         configuration = Configuration(args["-c"], args["--config-name"])
     except (FileNotFoundError, ValueError) as e:
@@ -313,6 +317,7 @@ def resqui():
     )
     try:
         plugin_instances = {}
+        plugin_skip_reasons = {}
         for indicator in configuration._cfg["indicators"]:
             print(
                 f"  {indicator['name']}/{indicator['plugin']}",
@@ -323,16 +328,23 @@ def resqui():
             base_package = __name__.rsplit(".", 1)[0]
             plugin_class_name = indicator["plugin"]
 
+            plugin_module = importlib.import_module(base_package + ".plugins")
+            plugin_class = getattr(plugin_module, plugin_class_name)
+
+            if plugin_class_name in plugin_skip_reasons:
+                reason = plugin_skip_reasons[plugin_class_name]
+                print(f"⚠️  {reason} (skipping its indicators)")
+                summary.add_not_run(indicator, plugin_class, reason)
+                continue
+
             if plugin_class_name not in plugin_instances:
-                plugin_module = importlib.import_module(base_package + ".plugins")
-                plugin_class = getattr(plugin_module, plugin_class_name)
                 if context.local_path is not None and not getattr(
                     plugin_class, "supports_local_path", False
                 ):
-                    print(
-                        f"⚠️  {plugin_class_name} does not support local project "
-                        "path mode (skipping its indicators)"
-                    )
+                    reason = f"{plugin_class_name} does not support local project path mode"
+                    plugin_skip_reasons[plugin_class_name] = reason
+                    print(f"⚠️  {reason} (skipping its indicators)")
+                    summary.add_not_run(indicator, plugin_class, reason)
                     continue
                 with Spinner(print_time=False):
                     try:
@@ -342,7 +354,10 @@ def resqui():
                         PluginInitError,
                         subprocess.CalledProcessError,
                     ) as e:
+                        reason = f"{plugin_class_name} failed to initialise: {e}"
+                        plugin_skip_reasons[plugin_class_name] = reason
                         print(f"⚠️  {e} (skipping its indicators)")
+                        summary.add_not_run(indicator, plugin_class, reason)
                         continue
 
             plugin_instance = plugin_instances[plugin_class_name]
@@ -353,6 +368,7 @@ def resqui():
                     results = getattr(plugin_instance, plugin_method)(url, branch_hash_or_tag)
             except (subprocess.CalledProcessError, FileNotFoundError, ValueError, PluginRateLimitError) as e:
                 print(f"\033[91m✖\033[0m {type(e).__name__}: {e}")
+                summary.add_not_run(indicator, plugin_class, f"{type(e).__name__}: {e}")
                 continue
 
             for result in ensure_list(results):
@@ -381,10 +397,29 @@ def resqui():
         else:
             print("\033[92m✔\033[0m")
 
+        counts = summary.outcome_counts()
+        print(f"Checks: {counts['pass']} passed, {counts['fail']} failed, {counts['not_run']} not run")
+        matched = [outcome for outcome in fail_on if counts[outcome]]
+        if matched:
+            print(f"Failing because of checks with outcome: {', '.join(matched)}")
+            exit(2)
+
     finally:
         somef_cache_dir = getattr(context, "somef_cache_dir", None)
         if somef_cache_dir:
             shutil.rmtree(somef_cache_dir, ignore_errors=True)
+
+
+def parse_fail_on(value):
+    """Parse the --fail-on option into a list of outcomes, exiting on unknown ones."""
+    if value is None:
+        return []
+    outcomes = [outcome.strip() for outcome in value.split(",") if outcome.strip()]
+    unknown = [outcome for outcome in outcomes if outcome not in OUTCOMES or outcome == "pass"]
+    if unknown:
+        print(f"Error: unknown --fail-on outcome(s): {', '.join(unknown)}. Use: fail, not_run")
+        exit(1)
+    return outcomes
 
 
 def print_indicator_plugins():

@@ -67,6 +67,51 @@ class TestRender(unittest.TestCase):
         markdown = render(self._completed_checks("valid", "invalid", "secure", "insecure"))
         self.assertIn("- Checks: 2/4 successful (2 failed)", markdown)
 
+    def test_outcome_field_takes_precedence_over_output(self):
+        data = {
+            "assessedSoftware": {},
+            "checks": [
+                {
+                    "assessesIndicator": {"@id": "https://example.org/license"},
+                    "status": {"@id": "schema:CompletedActionStatus"},
+                    "output": "true",
+                    "outcome": "fail",
+                },
+                {
+                    "assessesIndicator": {"@id": "https://example.org/citation"},
+                    "status": {"@id": "schema:CompletedActionStatus"},
+                    "output": "true",
+                    "outcome": "pass",
+                },
+            ],
+        }
+        markdown = render(data)
+        self.assertIn("- Checks: 1/2 successful (1 failed)", markdown)
+        self.assertIn("| https://example.org/license | unknown | - | true | FAIL |", markdown)
+
+    def test_not_run_checks_are_counted_and_labelled(self):
+        data = {
+            "assessedSoftware": {},
+            "checks": [
+                {
+                    "assessesIndicator": {"@id": "https://example.org/ci"},
+                    "status": {"@id": "schema:FailedActionStatus"},
+                    "output": "missing",
+                    "outcome": "not_run",
+                    "evidence": "Docker is not available",
+                },
+                {
+                    "assessesIndicator": {"@id": "https://example.org/license"},
+                    "status": {"@id": "schema:CompletedActionStatus"},
+                    "output": "true",
+                    "outcome": "pass",
+                },
+            ],
+        }
+        markdown = render(data)
+        self.assertIn("- Checks: 1/2 successful (0 failed, 1 not run)", markdown)
+        self.assertIn("| NOT RUN |", markdown)
+
     def test_escapes_pipe_characters_in_evidence(self):
         markdown = render(SAMPLE)
         self.assertIn("No valid CITATION.cff \\| file found.", markdown)

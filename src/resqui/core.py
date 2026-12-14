@@ -7,6 +7,9 @@ from typing import Optional
 
 from resqui.api import APIClient
 
+# Whether an indicator is satisfied ("pass"/"fail"), or could not be checked.
+OUTCOMES = ("pass", "fail", "not_run")
+
 
 @dataclass(frozen=True)
 class Context:
@@ -58,6 +61,23 @@ class Summary:
         self.checks = []
 
     def add_indicator_result(self, indicator, checking_software, result):
+        self._add_check(
+            indicator,
+            checking_software,
+            result,
+            outcome="pass" if result.success else "fail",
+        )
+
+    def add_not_run(self, indicator, checking_software, reason):
+        """Record an indicator that could not be checked, e.g. its plugin failed to initialise."""
+        result = CheckResult(
+            process=f"{checking_software.name} could not check this indicator.",
+            status_id="schema:FailedActionStatus",
+            evidence=reason,
+        )
+        self._add_check(indicator, checking_software, result, outcome="not_run")
+
+    def _add_check(self, indicator, checking_software, result, outcome):
         software = {
             "@type": "schema:SoftwareApplication",
             "name": checking_software.name,
@@ -74,12 +94,19 @@ class Summary:
             "status": {"@id": result.status_id},
             "output": result.output,
             "evidence": result.evidence,
+            "outcome": outcome,
         }
         if result.raw_value is not None:
             check["raw_value"] = result.raw_value
         if result.threshold is not None:
             check["threshold"] = result.threshold
         self.checks.append(check)
+
+    def outcome_counts(self):
+        counts = {outcome: 0 for outcome in OUTCOMES}
+        for check in self.checks:
+            counts[check["outcome"]] += 1
+        return counts
 
     def to_json(self):
         return json.dumps(

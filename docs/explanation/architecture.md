@@ -61,3 +61,19 @@ simple: write a class, import it, and it is automatically available.
 Research Software Quality Assessment schema
 (`https://w3id.org/everse/rsqa/0.0.3`). Each `CheckResult` maps to one entry
 in the `checks` array with linked indicator, software, and status IRIs.
+
+Each check also carries an `outcome`, the field to rely on for pass/fail
+decisions (for example `--fail-on` in CI):
+
+| `outcome` | Meaning |
+|---|---|
+| `pass` | The indicator is satisfied. |
+| `fail` | The indicator was checked and is not satisfied. |
+| `not_run` | The check could not be performed: its plugin failed to initialise (e.g. a Docker-based plugin without Docker), does not support local path mode, or the tool failed (a failed command, missing output, a rate limit). `evidence` holds the reason. |
+
+`status` only says whether the check action completed: most plugins report
+`schema:CompletedActionStatus` whether or not the indicator is satisfied, and
+not-run checks have `schema:FailedActionStatus`. A failing or not-run check
+does not abort the run; not-run checks are recorded rather than left out.
+Unexpected errors, such as a configuration naming a check its plugin does not
+have, still stop resqui with exit code `1`.

@@ -28,13 +28,26 @@ def _check_passed(check):
     return check.get("output") in _PASS_OUTPUTS
 
 
+_LABELS = {"pass": "PASS", "fail": "FAIL", "not_run": "NOT RUN"}
+
+
+def _outcome(check):
+    """The check's outcome; reports written without `outcome` fall back to the output value."""
+    if "outcome" in check:
+        return check["outcome"]
+    return "pass" if _check_passed(check) else "fail"
+
+
 def render(data: dict) -> str:
     """Render a parsed resqui JSON assessment as a Markdown report."""
     assessed = data.get("assessedSoftware", {})
     checks = data.get("checks", [])
+    outcomes = [_outcome(c) for c in checks]
     total = len(checks)
-    passed = sum(1 for c in checks if _check_passed(c))
-    failed = total - passed
+    passed = outcomes.count("pass")
+    failed = outcomes.count("fail")
+    not_run = outcomes.count("not_run")
+    counts = f"{failed} failed, {not_run} not run" if not_run else f"{failed} failed"
 
     lines = [
         "# Software Quality Assessment",
@@ -45,7 +58,7 @@ def render(data: dict) -> str:
         f"- Project: {assessed.get('name', '-')}",
         f"- Repository: {assessed.get('url', '-')}",
         f"- Version: {assessed.get('softwareVersion', '-')}",
-        f"- Checks: {passed}/{total} successful ({failed} failed)",
+        f"- Checks: {passed}/{total} successful ({counts})",
         "",
         "## Assessments",
         "",
@@ -53,8 +66,8 @@ def render(data: dict) -> str:
         "| --- | --- | --- | --- | --- | --- |",
     ]
 
-    for check in checks:
-        status = "PASS" if _check_passed(check) else "FAIL"
+    for check, outcome in zip(checks, outcomes):
+        status = _LABELS.get(outcome, outcome)
         indicator = check.get("assessesIndicator", {}).get("@id", "missing")
         tool = check.get("checkingSoftware", {}).get("name", "unknown")
         version = check.get("checkingSoftware", {}).get("version", "-")

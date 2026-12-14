@@ -53,6 +53,8 @@ Options:
     -t <github_token>     GitHub API token.
     -d <dashverse_token>  DashVerse API token.
     -b <branch>           The Git branch to be checked.
+    --fail-on <outcomes>  Exit with code 2 if any check has one of these comma-separated
+                          outcomes: fail, not_run (e.g. --fail-on fail,not_run).
     -v                    Verbose output.
     --version             Show the version of the script.
     --help                Show this help message.
