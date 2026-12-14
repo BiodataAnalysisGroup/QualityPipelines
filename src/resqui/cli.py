@@ -354,6 +354,7 @@ def resqui():
                         ExecutorInitError,
                         PluginInitError,
                         subprocess.CalledProcessError,
+                        FileNotFoundError,  # e.g. docker is not installed
                     ) as e:
                         reason = f"{plugin_class_name} failed to initialise: {e}"
                         plugin_skip_reasons[plugin_class_name] = reason

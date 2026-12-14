@@ -484,6 +484,26 @@ class TestResquiMainPath(unittest.TestCase):
         self.assertIs(plugin, mock_class)
         self.assertIn("docker missing", reason)
 
+    def test_missing_tool_binary_records_not_run_checks(self):
+        mock_class = MagicMock(
+            side_effect=FileNotFoundError(2, "No such file or directory", "docker")
+        )
+        mock_module = MagicMock()
+        mock_module.DockerPlugin = mock_class
+        self.config._cfg = {
+            "indicators": [
+                {"name": "has_ci_tests", "plugin": "DockerPlugin", "@id": "https://example.com/ci"}
+            ]
+        }
+        with self._patches(
+            **{"resqui.cli.importlib.import_module": MagicMock(return_value=mock_module)}
+        ):
+            resqui()
+
+        self.summary.add_not_run.assert_called_once()
+        self.assertIn("docker", self.summary.add_not_run.call_args[0][2])
+        self.summary.write.assert_called_once()
+
     def test_results_are_attributed_to_their_own_plugin_when_interleaved(self):
         from resqui.core import CheckResult
 
