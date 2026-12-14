@@ -512,6 +512,43 @@ class TestResquiMainPath(unittest.TestCase):
         self.assertIn("docker", self.summary.add_not_run.call_args[0][2])
         self.summary.write.assert_called_once()
 
+    def test_check_renamed_in_0_3_0_still_runs(self):
+        from resqui.core import CheckResult
+
+        mock_instance = MagicMock(spec=["software_has_license"])
+        mock_instance.software_has_license.return_value = CheckResult(success=True)
+        mock_module = MagicMock()
+        mock_module.HowFairIs = MagicMock(return_value=mock_instance)
+        self.config._cfg = {
+            "indicators": [
+                {"name": "has_license", "plugin": "HowFairIs", "@id": "https://example.com/license"}
+            ]
+        }
+        mock_print = MagicMock()
+        with self._patches(
+            **{
+                # print first: patching import_module first would also redirect
+                # patch()'s own lookup of the "builtins" module.
+                "builtins.print": mock_print,
+                "resqui.cli.importlib.import_module": MagicMock(return_value=mock_module),
+            }
+        ):
+            resqui()
+
+        mock_instance.software_has_license.assert_called_once()
+        self.summary.add_indicator_result.assert_called_once()
+        printed = " ".join(str(c.args[0]) for c in mock_print.call_args_list if c.args)
+        self.assertIn("renamed to 'software_has_license'", printed)
+
+    def test_renamed_checks_exist_on_their_plugins(self):
+        from resqui import plugins
+        from resqui.cli import RENAMED_CHECKS
+
+        for (plugin_name, old), new in RENAMED_CHECKS.items():
+            plugin = getattr(plugins, plugin_name)
+            self.assertTrue(callable(getattr(plugin, new, None)), f"{plugin_name}.{new}")
+            self.assertFalse(hasattr(plugin, old), f"{plugin_name}.{old} exists again")
+
     def test_results_are_attributed_to_their_own_plugin_when_interleaved(self):
         from resqui.core import CheckResult
 

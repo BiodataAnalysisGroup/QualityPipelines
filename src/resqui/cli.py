@@ -53,6 +53,32 @@ from resqui.tools import (
 from resqui.version import __version__
 
 
+# Checks renamed in resqui 0.3.0 to their indicator names. Configurations
+# written for 0.2.x keep working, with a deprecation warning.
+RENAMED_CHECKS = {
+    ("CFFConvert", "has_citation"): "software_has_citation",
+    ("Gitleaks", "has_no_security_leak"): "no_leaked_credentials",
+    ("HowFairIs", "has_license"): "software_has_license",
+    ("OEBFAIR", "has_documentation"): "software_has_documentation",
+    ("OEBFAIR", "has_license"): "software_has_license",
+    ("OEBFAIR", "has_package"): "has_published_package",
+    ("OEBFAIR", "unique_identifier"): "persistent_and_unique_identifier",
+}
+
+
+def resolve_check_name(plugin_class_name, check_name):
+    """Map a check name from before resqui 0.3.0 to its current name."""
+    new_name = RENAMED_CHECKS.get((plugin_class_name, check_name))
+    if new_name is None:
+        return check_name
+    print(
+        f"⚠️  '{check_name}' of {plugin_class_name} was renamed to '{new_name}'; "
+        "update your configuration.",
+        end=" ",
+    )
+    return new_name
+
+
 class Spinner:
     """
     A simple spinner class to indicate progress in the console.
@@ -329,6 +355,7 @@ def resqui():
 
             base_package = __name__.rsplit(".", 1)[0]
             plugin_class_name = indicator["plugin"]
+            plugin_method = resolve_check_name(plugin_class_name, indicator["name"])
 
             plugin_module = importlib.import_module(base_package + ".plugins")
             plugin_class = getattr(plugin_module, plugin_class_name)
@@ -364,7 +391,6 @@ def resqui():
                         continue
 
             plugin_instance = plugin_instances[plugin_class_name]
-            plugin_method = indicator["name"]
 
             try:
                 with Spinner():
