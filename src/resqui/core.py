@@ -10,6 +10,23 @@ from resqui.api import APIClient
 # Whether an indicator is satisfied ("pass"/"fail"), or could not be checked.
 OUTCOMES = ("pass", "fail", "not_run")
 
+# The top-level fields DashVERSE can store: the columns of its api.assessment
+# table (upstream DashVERSE 49014c2). PostgREST rejects any other key
+# (PGRST204), and that schema predates RSQA 0.0.3's top-level "name" and
+# "description", so the upload leaves out what DashVERSE can't store. The
+# written report keeps everything.
+DASHVERSE_FIELDS = (
+    "@context",
+    "@type",
+    "@id",
+    "dateCreated",
+    "license",
+    "author",
+    "creator",
+    "assessedSoftware",
+    "checks",
+)
+
 
 @dataclass(frozen=True)
 class Context:
@@ -141,4 +158,8 @@ class Summary:
 
     def upload(self, dashverse_token=None, dashverse_url=None):
         api = APIClient(dashverse_token, dashverse_url)
-        api.post(self.to_json())
+        assessment = json.loads(self.to_json())
+        payload = {
+            key: value for key, value in assessment.items() if key in DASHVERSE_FIELDS
+        }
+        api.post(json.dumps(payload))

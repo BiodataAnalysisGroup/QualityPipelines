@@ -234,3 +234,20 @@ class TestSummary(unittest.TestCase):
             mock_api.post.assert_called_once()
             payload = json.loads(mock_api.post.call_args[0][0])
             self.assertEqual(payload["@type"], "SoftwareQualityAssessment")
+
+    def test_upload_sends_only_fields_dashverse_can_store(self):
+        s = self._make_summary()
+        s.add_indicator_result(
+            {"@id": "https://w3id.org/everse/i/indicators/license"},
+            self._plugin(),
+            CheckResult(success=True),
+        )
+        with patch("resqui.core.APIClient") as MockAPIClient:
+            s.upload(dashverse_token="tok-123")
+            payload = json.loads(MockAPIClient.return_value.post.call_args[0][0])
+        full = json.loads(s.to_json())
+        self.assertIn("description", full)
+        self.assertNotIn("name", payload)
+        self.assertNotIn("description", payload)
+        self.assertEqual(payload["checks"], full["checks"])
+        self.assertEqual(payload["creator"], full["creator"])
