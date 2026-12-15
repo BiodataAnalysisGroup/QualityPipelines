@@ -19,6 +19,8 @@ class RSFC(IndicatorPlugin):
 
     name = "RSFC"
     id = "https://w3id.org/everse/tools/rsfc"
+    # Worker mode relies on this image's entrypoint (`poetry run rsfc`, project in
+    # /rsfc, Poetry >= 2 for `-P`); check it when changing the version.
     version = "0.2.0"
     image_url = f"docker.io/amonterodx/rsfc:{version}"
     indicators = [
@@ -85,12 +87,19 @@ class RSFC(IndicatorPlugin):
                 metadata_local_fpath = os.path.join(workspace.local_path, "somef_output.json")
                 metadata_container_fpath = os.path.join(container_workspace, "somef_output.json")
                 
+                # The image's entrypoint is `poetry run rsfc`, and Poetry looks
+                # for /rsfc/pyproject.toml from the working directory, which is
+                # the shared workspace here. `-P` finds the project without
+                # changing the working directory, where RSFC writes its output.
                 run_args = [
                     "--rm",
                     *workspace.docker_mount_args("/rsfc"),
                     "-w",
                     container_workspace,
+                    "--entrypoint",
+                    "poetry",
                 ]
+                command_prefix = ["-P", "/rsfc", "run", "rsfc"]
                 assessment_fpath = os.path.join(workspace.local_path, "rsfc_output", assessment_filename)
             else:
                 # For non-shared workspaces mount the host tmp dir under
@@ -98,7 +107,11 @@ class RSFC(IndicatorPlugin):
                 # to that same path so files the tool writes end up on the
                 # host mount where we expect them.
                 mount_target = "/rsfc/rsfc_output"
-                generated_somef_fpath = os.path.join(workspace.local_path, "somef_assessment.json")
+                # RSFC writes ./rsfc_output/ under its working directory, i.e.
+                # <workspace>/rsfc_output/ on the host.
+                generated_somef_fpath = os.path.join(
+                    workspace.local_path, "rsfc_output", "somef_assessment.json"
+                )
 
                 metadata_local_fpath = os.path.join(workspace.local_path, "somef_output.json")
                 metadata_container_fpath = "/rsfc/rsfc_output/somef_output.json"
@@ -108,7 +121,8 @@ class RSFC(IndicatorPlugin):
                     "-w",
                     mount_target,
                 ]
-                assessment_fpath = os.path.join(workspace.local_path, assessment_filename)
+                command_prefix = []
+                assessment_fpath = os.path.join(workspace.local_path, "rsfc_output", assessment_filename)
 
             if self.context.local_path is not None:
                 local_project_path = os.path.abspath(self.context.local_path)
@@ -131,7 +145,7 @@ class RSFC(IndicatorPlugin):
                 # `-t` is a remote-only option and is rejected with --local.
                 command += ["-t", self.context.github_token]
 
-            proc = self.executor.run(command, run_args=run_args)
+            proc = self.executor.run(command_prefix + command, run_args=run_args)
 
             # RSFC writes the assessment relative to its working directory,
             # which can be the workspace root, an `rsfc_output` directory, or

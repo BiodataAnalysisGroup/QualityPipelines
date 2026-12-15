@@ -111,8 +111,53 @@ class TestPluginSharedWorkspace(unittest.TestCase):
         self.assertIn(f"sqoo_resqui_work:{root}", run_args)
         self.assertIn("-w", run_args)
         self.assertTrue(run_args[run_args.index("-w") + 1].startswith(root))
+        # The image's `poetry run rsfc` entrypoint can't find /rsfc from the
+        # shared working directory, so the plugin points Poetry at it.
+        self.assertEqual(run_args[run_args.index("--entrypoint") + 1], "poetry")
+        self.assertEqual(command[:4], ["-P", "/rsfc", "run", "rsfc"])
         self.assertIn("-t", command)
         self.assertEqual(command[command.index("-t") + 1], "token")
+
+    def test_rsfc_keeps_image_entrypoint_without_shared_workspace(self):
+        def fake_rsfc_run(command, run_args=None):
+            run_args = run_args or []
+            mount = run_args[run_args.index("-v") + 1]
+            local_path = mount.rsplit(":", 1)[0]
+            # Like the real tool: ./rsfc_output/ under the working directory,
+            # which is the mount, so <workspace>/rsfc_output/ on the host.
+            output_dir = os.path.join(local_path, "rsfc_output")
+            os.makedirs(output_dir, exist_ok=True)
+            with open(os.path.join(output_dir, "rsfc_assessment.json"), "w") as f:
+                json.dump({"checks": []}, f)
+            with open(os.path.join(output_dir, "somef_assessment.json"), "w") as f:
+                json.dump({}, f)
+            fake_executor.calls.append((command, run_args))
+            return SimpleNamespace(stdout="", stderr="")
+
+        fake_executor = FakeExecutor()
+        fake_executor.run = fake_rsfc_run
+
+        with tempfile.TemporaryDirectory() as somef_cache:
+            plugin = RSFC.__new__(RSFC)
+            plugin.context = Context(github_token="token")
+            object.__setattr__(plugin.context, "somef_cache_dir", somef_cache)
+            plugin.executor = fake_executor
+            plugin._cache = {}
+
+            with patch.dict(os.environ, {}, clear=True):
+                plugin.execute("https://github.com/example/repo", "main")
+
+            # SOMEF's output was found and cached for later runs.
+            self.assertTrue(
+                os.path.isfile(
+                    plugin.somef_output_path("https://github.com/example/repo", "main")
+                )
+            )
+
+        command, run_args = fake_executor.calls[0]
+        self.assertNotIn("--entrypoint", run_args)
+        self.assertEqual(run_args[run_args.index("-w") + 1], "/rsfc/rsfc_output")
+        self.assertEqual(command[0], "--repo")
 
     def test_semgrep_runs_without_token(self):
 
@@ -229,7 +274,9 @@ class TestPluginSharedWorkspace(unittest.TestCase):
             plugin.execute("/tmp/project", "local")
 
         command, run_args = commands[0]
-        self.assertEqual(command[:2], ["--local", "/rsfc_project"])
+        # Shared workspace: RSFC's own arguments follow the Poetry prefix.
+        self.assertEqual(command[:4], ["-P", "/rsfc", "run", "rsfc"])
+        self.assertEqual(command[4:6], ["--local", "/rsfc_project"])
         # `-b`, `-t` and `-v` are remote-only RSFC options rejected with
         # `--local`; `-v` here refers to the RSFC tag option in `command`,
         # not to the Docker volume flag in `run_args`.
