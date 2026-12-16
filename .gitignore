@@ -133,6 +133,8 @@ celerybeat.pid
 .venv
 env/
 venv/
+# also a venv symlink (venv/ only matches directories)
+/venv
 ENV/
 env.bak/
 venv.bak/
