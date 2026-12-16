@@ -492,6 +492,50 @@ class TestResquiMainPath(unittest.TestCase):
         self.assertIs(plugin, mock_class)
         self.assertIn("docker missing", reason)
 
+    def test_tool_that_cannot_execute_records_not_run(self):
+        """An installed tool that can't start ("Exec format error") gives not_run, not a crash."""
+        from resqui.executors import NativeToolError
+
+        plugin_instance = MagicMock()
+        plugin_instance.has_ci_tests.side_effect = NativeToolError(
+            "could not run /t/bin/tool: [Errno 8] Exec format error"
+        )
+        mock_module = MagicMock()
+        mock_module.NativePlugin = MagicMock(return_value=plugin_instance)
+        self.config._cfg = {
+            "indicators": [
+                {"name": "has_ci_tests", "plugin": "NativePlugin", "@id": "https://example.com/ci"},
+            ]
+        }
+        with self._patches(
+            **{"resqui.cli.importlib.import_module": MagicMock(return_value=mock_module)}
+        ):
+            resqui()
+        indicator, plugin, reason = self.summary.add_not_run.call_args[0]
+        self.assertIs(plugin, plugin_instance)
+        self.assertIn("Exec format error", reason)
+        self.summary.write.assert_called_once()
+
+    def test_missing_native_tool_records_not_run_checks(self):
+        """RESQUI_GITLEAKS_BIN naming a missing command: its checks are not_run."""
+        os.environ["RESQUI_GITLEAKS_BIN"] = "/nonexistent/gitleaks"
+        self.config._cfg = {
+            "indicators": [
+                {
+                    "name": "no_leaked_credentials",
+                    "plugin": "Gitleaks",
+                    "@id": "https://w3id.org/everse/i/indicators/no_leaked_credentials",
+                },
+            ]
+        }
+        with self._patches():
+            resqui()
+
+        self.summary.add_indicator_result.assert_not_called()
+        self.summary.add_not_run.assert_called_once()
+        reason = self.summary.add_not_run.call_args[0][2]
+        self.assertIn("RESQUI_GITLEAKS_BIN=/nonexistent/gitleaks: command not found", reason)
+
     def test_missing_tool_binary_records_not_run_checks(self):
         mock_class = MagicMock(
             side_effect=FileNotFoundError(2, "No such file or directory", "docker")

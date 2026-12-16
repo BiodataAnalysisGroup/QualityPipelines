@@ -1,4 +1,6 @@
 import json
+import os
+import re
 import subprocess
 
 from resqui.core import CheckResult
@@ -31,11 +33,22 @@ class OpenSSFScorecard(IndicatorPlugin):
     ]
     requires = ["docker", "github_token"]
 
+    native_variable = "RESQUI_SCORECARD_BIN"
+    # Scorecard prefers these over GITHUB_TOKEN; the container never sees them.
+    native_env_drop = ("GITHUB_AUTH_TOKEN", "GH_TOKEN", "GH_AUTH_TOKEN", "GITHUB_APP_*")
+
     def __init__(self, context):
         self.context = context
         if not context.github_token:
             raise PluginInitError("missing GITHUB_ACTION_TOKEN")
-        self.instantiate()
+        self.executor = self.native_executor()
+        if self.native:
+            # `scorecard version` prints e.g. "GitVersion:    v5.6.0".
+            output = self.executor.run(["version"]).stdout
+            match = re.search(r"GitVersion:\s*(\S+)", output)
+            self.record_tool_version(match.group(1) if match else output)
+        else:
+            self.instantiate()
         self._cache = {}
 
     def instantiate(self):
@@ -60,13 +73,7 @@ class OpenSSFScorecard(IndicatorPlugin):
         check_values = ["CI-Tests", "SAST", "Maintained", "Fuzzing", "Dependency-Update-Tool", "Vulnerabilities", "Code-Review", "Packaging", "Binary-Artifacts"]
         check_args = [arg for check in check_values for arg in ("--checks", check)]
 
-        cmd = [
-            "docker",
-            "run",
-            "--rm",
-            "-e",
-            f"GITHUB_TOKEN={self.context.github_token}",
-            self.image_url,
+        scorecard_args = [
             *check_args,
             "--show-details",
             "--repo",
@@ -79,7 +86,23 @@ class OpenSSFScorecard(IndicatorPlugin):
         ]
 
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, check=True)
+            # The token goes through the environment, never the command line,
+            # which would show up in error messages and the report.
+            if self.native:
+                env = self.native_env(GITHUB_TOKEN=self.context.github_token)
+                r = self.executor.run(scorecard_args, env=env, check=True)
+            else:
+                env = dict(os.environ, GITHUB_TOKEN=self.context.github_token)
+                cmd = [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "-e",
+                    "GITHUB_TOKEN",
+                    self.image_url,
+                    *scorecard_args,
+                ]
+                r = subprocess.run(cmd, capture_output=True, text=True, check=True, env=env)
 
             if not r.stdout.strip():
                 details = (r.stderr or "").strip()
@@ -89,6 +112,10 @@ class OpenSSFScorecard(IndicatorPlugin):
                 raise ValueError(message)
             
             out = json.loads(r.stdout)
+            if self.native:
+                self.record_tool_version(
+                    (out.get("scorecard") or {}).get("version")
+                )
             self._cache[cache_key] = out
             return out
             

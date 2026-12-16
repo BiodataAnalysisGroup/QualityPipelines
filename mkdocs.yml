@@ -35,6 +35,7 @@ nav:
       - Write a Custom Configuration: how-to/custom-configuration.md
       - Add an Indicator Plugin: how-to/add-a-plugin.md
       - Integrate in GitHub Actions: how-to/ci-integration.md
+      - Run Without Docker: how-to/run-without-docker.md
   - Reference:
       - CLI: reference/cli.md
       - Configuration Format: reference/configuration.md

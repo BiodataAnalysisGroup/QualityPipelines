@@ -36,7 +36,7 @@ import time
 
 from resqui.core import OUTCOMES, Context, Summary
 from resqui.docopt import docopt
-from resqui.executors import ExecutorInitError
+from resqui.executors import ExecutorInitError, NativeToolError
 from resqui.markdown_report import convert as json_to_markdown
 from resqui.plugins import IndicatorPlugin, PluginInitError, PluginRateLimitError
 from resqui.config import Configuration, list_bundled_configurations, load_bundled_configuration
@@ -383,6 +383,7 @@ def resqui():
                         PluginInitError,
                         subprocess.CalledProcessError,
                         FileNotFoundError,  # e.g. docker is not installed
+                        NativeToolError,  # an installed tool can't be started
                     ) as e:
                         reason = f"{plugin_class_name} failed to initialise: {e}"
                         plugin_skip_reasons[plugin_class_name] = reason
@@ -395,9 +396,15 @@ def resqui():
             try:
                 with Spinner():
                     results = getattr(plugin_instance, plugin_method)(url, branch_hash_or_tag)
-            except (subprocess.CalledProcessError, FileNotFoundError, ValueError, PluginRateLimitError) as e:
+            except (
+                subprocess.CalledProcessError,
+                FileNotFoundError,
+                NativeToolError,
+                ValueError,
+                PluginRateLimitError,
+            ) as e:
                 print(f"\033[91m✖\033[0m {type(e).__name__}: {e}")
-                summary.add_not_run(indicator, plugin_class, f"{type(e).__name__}: {e}")
+                summary.add_not_run(indicator, plugin_instance, f"{type(e).__name__}: {e}")
                 continue
 
             for result in ensure_list(results):
@@ -407,7 +414,7 @@ def resqui():
                 else:
                     print(status, end=" ")
 
-                summary.add_indicator_result(indicator, type(plugin_instance), result)
+                summary.add_indicator_result(indicator, plugin_instance, result)
             print()
 
         summary.write(output_file)

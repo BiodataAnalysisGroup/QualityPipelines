@@ -23,9 +23,18 @@ class Gitleaks(IndicatorPlugin):
     indicators = ["no_leaked_credentials"]
     requires = ["docker"]
 
+    native_variable = "RESQUI_GITLEAKS_BIN"
+    # Configuration the container never sees: an agent-wide allowlist, or git
+    # settings (GIT_DIR from a hook, ~/.gitconfig) that change `git log -p`.
+    native_env_drop = ("GITLEAKS_*", "GIT_*")
+
     def __init__(self, context):
         self.context = context
-        self.executor = DockerExecutor(self.image_url)
+        self.executor = self.native_executor()
+        if self.executor is not None:
+            self.record_tool_version(self.executor.run(["version"]).stdout)
+        else:
+            self.executor = DockerExecutor(self.image_url)
 
     def no_leaked_credentials(self, url, branch_hash_or_tag):
         report_fname = "report.json"
@@ -42,14 +51,23 @@ class Gitleaks(IndicatorPlugin):
                 print(f"Error cloning {url}: {e}")
                 raise
 
-            plugin_path = workspace.container_path("/path")
-            report_path = f"{plugin_path}/{report_fname}"
+            if self.native:
+                report_path = os.path.join(workspace.local_path, report_fname)
+                p = self.executor.run(
+                    ["git", workspace.local_path, "-r", report_path],
+                    env=self.native_env(
+                        GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1"
+                    ),
+                )
+            else:
+                plugin_path = workspace.container_path("/path")
+                report_path = f"{plugin_path}/{report_fname}"
 
-            run_args = ["--rm", *workspace.docker_mount_args("/path")]
+                run_args = ["--rm", *workspace.docker_mount_args("/path")]
 
-            p = self.executor.run(
-                ["git", plugin_path, "-r", report_path], run_args=run_args
-            )
+                p = self.executor.run(
+                    ["git", plugin_path, "-r", report_path], run_args=run_args
+                )
             with open(os.path.join(workspace.local_path, report_fname)) as f:
                 report = json.load(f)
 

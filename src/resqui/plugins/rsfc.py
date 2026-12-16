@@ -63,9 +63,11 @@ class RSFC(IndicatorPlugin):
     }
     requires = ["docker"]
 
+    native_variable = "RESQUI_RSFC_BIN"
+
     def __init__(self, context):
         self.context = context
-        self.executor = DockerExecutor(self.image_url)
+        self.executor = self.native_executor() or DockerExecutor(self.image_url)
         self._cache = {}
 
     def execute(self, url, commit_hash):
@@ -79,7 +81,18 @@ class RSFC(IndicatorPlugin):
         cached_somef_output_fpath = self.somef_output_path(url, commit_hash)
 
         with create_workspace(prefix="resqui-rsfc-") as workspace:
-            if workspace.is_shared:
+            if self.native:
+                # The installed tool runs in the workspace and writes
+                # ./rsfc_output/ there; no mounts or container paths.
+                rsfc_output_dir = os.path.join(workspace.local_path, "rsfc_output")
+                generated_somef_fpath = os.path.join(rsfc_output_dir, "somef_assessment.json")
+
+                metadata_local_fpath = os.path.join(workspace.local_path, "somef_output.json")
+                metadata_container_fpath = metadata_local_fpath
+                run_args = []
+                command_prefix = []
+                assessment_fpath = os.path.join(rsfc_output_dir, assessment_filename)
+            elif workspace.is_shared:
                 container_workspace = workspace.container_path("/rsfc")
                 rsfc_output_dir = os.path.join(workspace.local_path, "rsfc_output")
                 generated_somef_fpath = os.path.join(rsfc_output_dir, "somef_assessment.json")
@@ -124,7 +137,9 @@ class RSFC(IndicatorPlugin):
                 command_prefix = []
                 assessment_fpath = os.path.join(workspace.local_path, "rsfc_output", assessment_filename)
 
-            if self.context.local_path is not None:
+            if self.context.local_path is not None and self.native:
+                command = ["--local", os.path.abspath(self.context.local_path)]
+            elif self.context.local_path is not None:
                 local_project_path = os.path.abspath(self.context.local_path)
                 project_container_path = "/rsfc_project"
                 # add the project path as a volume to mount
@@ -145,7 +160,12 @@ class RSFC(IndicatorPlugin):
                 # `-t` is a remote-only option and is rejected with --local.
                 command += ["-t", self.context.github_token]
 
-            proc = self.executor.run(command_prefix + command, run_args=run_args)
+            if self.native:
+                proc = self.executor.run(
+                    command, cwd=workspace.local_path, env=self._native_rsfc_env()
+                )
+            else:
+                proc = self.executor.run(command_prefix + command, run_args=run_args)
 
             # RSFC writes the assessment relative to its working directory,
             # which can be the workspace root, an `rsfc_output` directory, or
@@ -192,6 +212,9 @@ class RSFC(IndicatorPlugin):
             ):
                 os.makedirs(os.path.dirname(cached_somef_output_fpath), exist_ok=True)
                 shutil.copyfile(generated_somef_fpath, cached_somef_output_fpath)
+        if self.native:
+            self.record_tool_version(self._reported_version(report))
+
         # New remapping for better management
         checks_by_id = {}
 
@@ -207,6 +230,24 @@ class RSFC(IndicatorPlugin):
         self._cache[cache_key] = report
 
         return report
+
+    def _native_rsfc_env(self):
+        """RSFC runs the `somef` command by name, so put the directory of the
+        real `rsfc` executable (its environment's bin, which has `somef`) first
+        on PATH. RESQUI_RSFC_BIN may be an absolute path not on PATH."""
+        tool_bin = os.path.dirname(os.path.realpath(self.executor.path))
+        path = os.pathsep.join(p for p in (tool_bin, os.environ.get("PATH", "")) if p)
+        return self.native_env(PATH=path)
+
+    @staticmethod
+    def _reported_version(report):
+        """The RSFC version named in its own assessment (it has no --version)."""
+        for check in report.get("checks", []):
+            software = check.get("checkingSoftware") or {}
+            version = software.get("softwareVersion")
+            if version:
+                return str(version)
+        return None
 
     def _skipped_check_result(self, check_id):
         """Helper method to create a CheckResult for a check that is skipped due to local mode limitations."""
