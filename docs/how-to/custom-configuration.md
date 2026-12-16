@@ -47,6 +47,11 @@ for different use cases:
 | `indicators_analysis_code.json` | Indicators for analysis code |
 | `indicators_prototype_tools.json` | Indicators for prototype tools |
 | `indicators_rs_infrastructure.json` | Indicators for RS infrastructure |
+| `eosc-arena/eosc-arena.json` | EOSC Arena default: CI-neutral, works whatever CI builds the software |
+| `eosc-arena/eosc-arena-github.json` | `eosc-arena` plus the checks that only recognise GitHub Actions evidence |
+
+Bundled configurations can also be used by name, without a path: `resqui -C eosc-arena`.
+`resqui -C list` lists them and `resqui -C detail <name>` shows their indicators.
 
 ## Discovering available plugins and indicators
 

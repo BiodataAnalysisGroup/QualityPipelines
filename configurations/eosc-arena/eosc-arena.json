@@ -1,0 +1,28 @@
+{
+  "indicators": [
+    {"name": "software_has_license", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/software_has_license"},
+    {"name": "software_has_documentation", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/software_has_documentation"},
+    {"name": "requirements_specified", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/requirements_specified"},
+    {"name": "has_releases", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/has_releases"},
+    {"name": "versioning_standards_use", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/versioning_standards_use"},
+    {"name": "version_control_use", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/version_control_use"},
+    {"name": "software_has_tests", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/software_has_tests"},
+    {"name": "software_is_containerized", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/software_is_containerized"},
+    {"name": "support_issue_tracking", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/support_issue_tracking"},
+    {"name": "has_contribution_guidelines", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/has_contribution_guidelines"},
+    {"name": "archived_in_software_heritage", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/archived_in_software_heritage"},
+    {"name": "persistent_and_unique_identifier", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/persistent_and_unique_identifier"},
+    {"name": "software_has_citation", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/software_has_citation"},
+    {"name": "descriptive_metadata", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/descriptive_metadata"},
+    {"name": "archived_in_scholarly_repository", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/archived_in_scholarly_repository"},
+    {"name": "codemeta_completeness", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/codemeta_completeness"},
+    {"name": "has_active_contributors", "plugin": "RSFC", "@id": "https://w3id.org/everse/i/indicators/has_active_contributors"},
+    {"name": "no_critical_vulnerability", "plugin": "OpenSSFScorecard", "@id": "https://w3id.org/everse/i/indicators/no_critical_vulnerability"},
+    {"name": "has_no_binary_artifacts", "plugin": "OpenSSFScorecard", "@id": "https://w3id.org/everse/i/indicators/has_no_binary_artifacts"},
+    {"name": "project_is_active", "plugin": "OpenSSFScorecard", "@id": "https://w3id.org/everse/i/indicators/project_is_active"},
+    {"name": "dependency_management", "plugin": "OpenSSFScorecard", "@id": "https://w3id.org/everse/i/indicators/dependency_management"},
+    {"name": "human_code_review_requirement", "plugin": "OpenSSFScorecard", "@id": "https://w3id.org/everse/i/indicators/human_code_review_requirement"},
+    {"name": "no_leaked_credentials", "plugin": "Gitleaks", "@id": "https://w3id.org/everse/i/indicators/no_leaked_credentials"}
+  ],
+  "comment": "EOSC Arena default: CI-neutral (works whatever CI builds the software). Based on the EVERSE 'prototype tools' tier plus implemented extras. See readme.md."
+}
