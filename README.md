@@ -38,8 +38,8 @@ and can be executed with these options:
 $ resqui -h
 Usage:
     resqui [options]
+    resqui [options] -C <config_name>
     resqui indicators
-    resqui -C list
     resqui -C detail <name>
 
 Options:

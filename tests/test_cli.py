@@ -180,6 +180,21 @@ class TestDocoptArgParsing(unittest.TestCase):
         args = self._parse(["--config-name", "smp-escience-low"])
         self.assertEqual(args["--config-name"], "smp-escience-low")
 
+    def test_config_name_with_other_options(self):
+        """-C combines with the options a CI run needs (it was rejected before)."""
+        args = self._parse(
+            ["-C", "eosc-arena", "-u", "https://github.com/x/y", "-t", "tok",
+             "-o", "out.json", "--md", "out.md", "--fail-on", "fail"]
+        )
+        self.assertEqual(args["--config-name"], "eosc-arena")
+        self.assertEqual(args["-u"], "https://github.com/x/y")
+        self.assertEqual(args["-o"], "out.json")
+        self.assertEqual(args["--fail-on"], "fail")
+
+    def test_long_config_name_after_other_options(self):
+        args = self._parse(["-u", "https://github.com/x/y", "--config-name", "eosc-arena"])
+        self.assertEqual(args["--config-name"], "eosc-arena")
+
     def test_config_name_defaults_to_none(self):
         args = self._parse([])
         self.assertIsNone(args["--config-name"])

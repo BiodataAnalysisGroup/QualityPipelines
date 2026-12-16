@@ -4,8 +4,12 @@
 
 ```
 resqui [options]
+resqui [options] -C <config_name>
 resqui indicators
+resqui -C detail <name>
 ```
+
+`-C list` lists the bundled configurations.
 
 ## Options
 
