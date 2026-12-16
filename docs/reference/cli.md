@@ -6,8 +6,13 @@
 resqui [options]
 resqui [options] -C <config_name>
 resqui indicators
+resqui install-tools [options] [-C <config_name>]
 resqui -C detail <name>
 ```
+
+`install-tools` installs the tools a configuration can run without Docker
+(see [Run Without Docker](../how-to/run-without-docker.md)); `--prefix <dir>`
+sets where.
 
 `-C list` lists the bundled configurations.
 

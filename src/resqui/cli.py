@@ -3,6 +3,8 @@ Usage:
     resqui [options]
     resqui [options] -C <config_name>
     resqui indicators
+    resqui install-tools [options]
+    resqui install-tools [options] -C <config_name>
     resqui -C detail <name>
 
 Options:
@@ -18,15 +20,19 @@ Options:
     -b <branch>           The Git branch to be checked.
     --fail-on <outcomes>  Exit with code 2 if any check has one of these comma-separated
                           outcomes: fail, not_run (e.g. --fail-on fail,not_run).
+    --prefix <dir>        install-tools: directory to install into
+                          [default: ~/.local/share/resqui/tools].
     -v                    Verbose output.
     --version             Show the version of the script.
     --help                Show this help message.
 """
 
+import contextlib
 import http.client
 import importlib
 import itertools
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -40,6 +46,7 @@ from resqui.executors import ExecutorInitError, NativeToolError
 from resqui.markdown_report import convert as json_to_markdown
 from resqui.plugins import IndicatorPlugin, PluginInitError, PluginRateLimitError
 from resqui.config import Configuration, list_bundled_configurations, load_bundled_configuration
+from resqui.install_tools import install_tools, tools_in_configuration
 from resqui.tools import (
     ensure_list,
     indented,
@@ -186,12 +193,41 @@ def print_configuration_detail(name):
         )
 
 
+def run_install_tools(args):
+    """Install the native tools the configuration needs (the same configuration
+    a run with these -c/-C would use) and print `export RESQUI_<TOOL>_BIN=...`
+    lines on stdout, so that `eval "$(resqui install-tools ...)"` works.
+    Progress goes to stderr. Exits 1 if any tool failed, after exporting the
+    ones that installed."""
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            cfg = Configuration(args["-c"], args["--config-name"])._cfg
+    except (FileNotFoundError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+    tools = tools_in_configuration(cfg)
+    if not tools:
+        print("The configuration uses no tool that can run natively.", file=sys.stderr)
+        return 0
+    installed, failed = install_tools(tools, args["--prefix"])
+
+    for variable, path in installed.items():
+        print(f"export {variable}={shlex.quote(str(path))}")
+    for name, error in failed.items():
+        print(f"Error: could not install {name}: {error}", file=sys.stderr)
+    return 1 if failed else 0
+
+
 def resqui():
     args = docopt(__doc__, version=__version__)
 
     if args["indicators"]:
         print_indicator_plugins()
         exit(0)
+
+    if args["install-tools"]:
+        exit(run_install_tools(args))
 
     config_name = args["--config-name"]
 

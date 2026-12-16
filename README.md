@@ -40,6 +40,8 @@ Usage:
     resqui [options]
     resqui [options] -C <config_name>
     resqui indicators
+    resqui install-tools [options]
+    resqui install-tools [options] -C <config_name>
     resqui -C detail <name>
 
 Options:
@@ -55,6 +57,8 @@ Options:
     -b <branch>           The Git branch to be checked.
     --fail-on <outcomes>  Exit with code 2 if any check has one of these comma-separated
                           outcomes: fail, not_run (e.g. --fail-on fail,not_run).
+    --prefix <dir>        install-tools: directory to install into
+                          [default: ~/.local/share/resqui/tools].
     -v                    Verbose output.
     --version             Show the version of the script.
     --help                Show this help message.
